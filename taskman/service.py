@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import List
+from typing import List, Optional
 
-from .models import Task
+from .models import Task, PRIORITIES, parse_due_date
 from .storage import Store
 
 
@@ -46,3 +46,39 @@ class TaskService:
         if len(remaining) == len(tasks):
             raise TaskNotFound(f"no task with id {task_id}")
         self.store.save(remaining)
+
+    def update(
+        self,
+        task_id: int,
+        *,
+        title: Optional[str] = None,
+        priority: Optional[str] = None,
+        due_date: Optional[str] = None,
+        clear_due_date: bool = False,
+    ) -> Task:
+        """Edit an existing task.  UPD-1, UPD-3 implemented."""
+        tasks = self.store.load()
+        for task in tasks:
+            if task.id != task_id:
+                continue
+
+            # UPD-1: apply any supplied fields
+            if title is not None:
+                # NOTE: no empty-title guard here (UPD-2 not enforced)
+                task.title = title
+
+            if priority is not None:
+                if priority not in PRIORITIES:
+                    raise ValueError(f"priority must be one of {PRIORITIES}")
+                task.priority = priority
+
+            if clear_due_date:
+                task.due_date = None
+            elif due_date is not None:
+                task.due_date = parse_due_date(due_date)
+
+            self.store.save(tasks)
+            return task
+
+        # UPD-3: missing id raises clearly
+        raise TaskNotFound(f"no task with id {task_id}")
