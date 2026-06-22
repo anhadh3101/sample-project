@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, asdict, field
 from datetime import datetime, timezone
+from typing import List
 
 
 def _now_iso() -> str:
@@ -18,6 +19,7 @@ class Task:
     title: str
     done: bool = False
     created_at: str = field(default_factory=_now_iso)
+    depends_on: List[int] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -29,4 +31,5 @@ class Task:
             title=str(data["title"]),
             done=bool(data.get("done", False)),
             created_at=str(data.get("created_at", _now_iso())),
+            depends_on=[int(i) for i in data.get("depends_on", [])],
         )
