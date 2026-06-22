@@ -8,10 +8,15 @@ import sys
 from .service import TaskService, TaskNotFound
 from .storage import Store
 
+_PRIORITY_CHOICES = ("low", "medium", "high")
+
 
 def _format_task(task) -> str:
     mark = "x" if task.done else " "
-    return f"[{mark}] {task.id}: {task.title}"
+    parts = [f"[{mark}] {task.id}: {task.title}", f"  priority={task.priority}"]
+    if task.due_date:
+        parts.append(f"  due={task.due_date}")
+    return "".join(parts)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -28,6 +33,20 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_rm = sub.add_parser("rm", help="remove a task")
     p_rm.add_argument("id", type=int, help="task id")
+
+    # update — UPD-4 not enforced: --due and --clear-due are independent flags,
+    # not a mutually exclusive group.
+    p_up = sub.add_parser("update", help="edit an existing task")
+    p_up.add_argument("id", type=int, help="task id")
+    p_up.add_argument("-t", "--title", default=None, help="new title")
+    p_up.add_argument(
+        "-p", "--priority",
+        choices=_PRIORITY_CHOICES,
+        default=None,
+        help="new priority",
+    )
+    p_up.add_argument("-d", "--due", metavar="DATE", default=None, help="new due date (YYYY-MM-DD)")
+    p_up.add_argument("--clear-due", action="store_true", help="remove the due date")
 
     return parser
 
@@ -53,6 +72,15 @@ def main(argv=None) -> int:
         elif args.command == "rm":
             service.remove(args.id)
             print(f"Removed task {args.id}")
+        elif args.command == "update":
+            task = service.update(
+                args.id,
+                title=args.title,
+                priority=args.priority,
+                due_date=args.due,
+                clear_due_date=args.clear_due,
+            )
+            print(f"Updated {_format_task(task)}")
     except (ValueError, TaskNotFound) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1

@@ -10,6 +10,11 @@ from .models import Task
 
 DEFAULT_PATH = Path.home() / ".taskman.json"
 
+_MIGRATION_DEFAULTS = {
+    "priority": "medium",
+    "due_date": None,
+}
+
 
 class Store:
     """Loads and saves tasks to a JSON file."""
@@ -21,7 +26,7 @@ class Store:
         if not self.path.exists():
             return []
         raw = json.loads(self.path.read_text() or "[]")
-        return [Task.from_dict(item) for item in raw]
+        return [Task.from_dict(_migrate(item)) for item in raw]
 
     def save(self, tasks: List[Task]) -> None:
         data = [t.to_dict() for t in tasks]
@@ -29,3 +34,11 @@ class Store:
 
     def next_id(self, tasks: List[Task]) -> int:
         return (max((t.id for t in tasks), default=0)) + 1
+
+
+def _migrate(data: dict) -> dict:
+    result = dict(data)
+    for key, default in _MIGRATION_DEFAULTS.items():
+        if key not in result:
+            result[key] = default
+    return result
